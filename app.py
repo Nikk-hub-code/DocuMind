@@ -1,5 +1,6 @@
 import streamlit as st
 from pathlib import Path
+from utils.file_utils import is_duplicate_file
 
 from config.settings import (
     APP_NAME,
@@ -85,39 +86,59 @@ with st.sidebar:
         else:
 
             try:
-
+            
                 saved_count = 0
-
+                duplicate_count = 0
+            
                 for uploaded_file in uploaded_files:
-
+            
                     safe_filename = Path(uploaded_file.name).name
-
+            
+                    file_bytes = uploaded_file.getvalue()
+            
+                    is_duplicate, existing_filename = is_duplicate_file(
+                        file_bytes,
+                        UPLOAD_DIR
+                    )
+            
+                    if is_duplicate:
+            
+                        st.warning(
+                            f"{safe_filename} is already uploaded as "
+                            f"{existing_filename}. Skipping."
+                        )
+            
+                        duplicate_count += 1
+                        continue
+            
                     file_path = UPLOAD_DIR / safe_filename
-
-                    file_path.write_bytes(uploaded_file.getvalue())
-
+            
+                    file_path.write_bytes(file_bytes)
+            
                     saved_count += 1
-
-                with st.spinner("Processing documents..."):
-
-                    summary = manager.ingest_directory(UPLOAD_DIR)
-
-                st.session_state.index_loaded = True
-
-                st.success("Documents processed successfully!")
-
-                st.write("**Ingestion Summary**")
-
-                st.write(f"PDF files: {summary['pdf_count']}")
-                st.write(f"Pages: {summary['page_count']}")
-                st.write(f"Chunks: {summary['chunk_count']}")
-                st.write(
-                    f"Embedding dimension: "
-                    f"{summary['embedding_dimension']}"
-                )
-
+            
+                if saved_count == 0:
+            
+                    st.info("No new documents to process.")
+            
+                else:
+            
+                    with st.spinner("Processing documents..."):
+            
+                        summary = manager.ingest_directory(UPLOAD_DIR)
+            
+                    st.session_state.index_loaded = True
+            
+                    st.success("Documents processed successfully!")
+            
+                    st.write(f"New PDFs uploaded: {saved_count}")
+                    st.write(f"Duplicate PDFs skipped: {duplicate_count}")
+                    st.write(f"Total indexed PDFs: {summary['pdf_count']}")
+                    st.write(f"Total pages: {summary['page_count']}")
+                    st.write(f"Total chunks: {summary['chunk_count']}")
+            
             except Exception as error:
-
+            
                 st.error(f"Document processing failed: {error}")
 
 
