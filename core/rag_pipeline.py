@@ -18,50 +18,56 @@ class RAGPipeline:
     """
 
     def __init__(
-        self,
-        vector_store,
-        embedding_engine=None,
-        model_name=None,
-        max_context_chars=8000
-    ):
+            self,
+            vector_store,
+            embedding_engine=None,
+            model_name=None,
+            max_context_chars=8000,
+            min_similarity_score=0.20
+        ):
         validate_settings()
-
+    
+        if not -1.0 <= min_similarity_score <= 1.0:
+            raise ValueError(
+                "Similarity threshold must be between -1 and 1."
+            )
+    
         self.vector_store = vector_store
-
+    
         self.embedding_engine = (
             embedding_engine
             if embedding_engine is not None
             else EmbeddingEngine()
         )
-
+    
         self.model_name = model_name or GEMINI_MODEL
         self.max_context_chars = max_context_chars
-
-        self.client = genai.Client(
-            api_key=GEMINI_API_KEY
-        )
+    
+        self.min_similarity_score = min_similarity_score
+    
+        self.client = genai.Client(api_key=GEMINI_API_KEY)
 
     def retrieve(self, question, top_k=3):
-        """
-        Convert the question into an embedding
-        and retrieve relevant document chunks.
-        """
-
+    
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Question cannot be empty.")
-
+    
         query_embedding = (
-            self.embedding_engine.generate_query_embedding(
-                question
-            )
+            self.embedding_engine.generate_query_embedding(question)
         )
-
+    
         results = self.vector_store.search(
             query_embedding,
             top_k=top_k
         )
-
-        return results
+    
+        relevant_results = [
+            result
+            for result in results
+            if result["similarity_score"] >= self.min_similarity_score
+        ]
+    
+        return relevant_results
 
     def build_prompt(self, question, retrieved_docs):
         """
