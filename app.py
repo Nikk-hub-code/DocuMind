@@ -170,6 +170,40 @@ if st.session_state.index_loaded:
                     f"Page numbers: {document['pages']}"
                 )
 
+                if st.button(
+                    f"Delete {document['filename']}",
+                    key=f"delete_{document['filename']}"
+                ):
+
+                    try:
+
+                        with st.spinner("Deleting document and rebuilding index..."):
+
+                            result = manager.delete_document(
+                                document["filename"],
+                                UPLOAD_DIR
+                            )
+
+                        st.success(
+                            f"Deleted: {result['deleted']}"
+                        )
+
+                        if result["remaining_documents"] == 0:
+
+                            st.session_state.index_loaded = False
+
+                            st.info("All documents have been removed.")
+
+                        else:
+
+                            st.success("Knowledge base rebuilt successfully.")
+
+                        st.rerun()
+
+                    except Exception as error:
+
+                        st.error(f"Deletion failed: {error}")
+
     else:
 
         st.info("No documents are currently indexed.")
@@ -180,8 +214,6 @@ else:
         "No knowledge base loaded. Upload and process PDF documents "
         "from the sidebar."
     )
-
-
 # --------------------------------------------------
 # QUESTION ANSWERING
 # --------------------------------------------------

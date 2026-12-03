@@ -1,4 +1,4 @@
-
+import shutil
 from pathlib import Path
 
 from config.settings import VECTOR_DB_DIR
@@ -172,3 +172,57 @@ class DocumentManager:
             question,
             top_k=top_k
         )
+
+    def delete_document(self, filename, upload_directory):
+    
+        upload_directory = Path(upload_directory)
+    
+        if not filename or Path(filename).name != filename:
+            raise ValueError("Invalid document filename.")
+    
+        file_path = upload_directory / filename
+    
+        if not file_path.exists() or not file_path.is_file():
+            raise FileNotFoundError(
+                f"Document not found: {filename}"
+            )
+    
+        if file_path.suffix.lower() != ".pdf":
+            raise ValueError("Only PDF documents can be deleted.")
+    
+        # Delete the original PDF
+        file_path.unlink()
+    
+        # Find remaining PDF documents
+        remaining_pdfs = list(
+            upload_directory.glob("*.pdf")
+        )
+    
+        if not remaining_pdfs:
+    
+            # Remove the old vector database
+            if self.vector_db_dir.exists():
+                shutil.rmtree(self.vector_db_dir)
+    
+            self.vector_db_dir.mkdir(
+                parents=True,
+                exist_ok=True
+            )
+    
+            self.vector_store = None
+            self.rag_pipeline = None
+    
+            return {
+                "deleted": filename,
+                "remaining_documents": 0,
+                "index_rebuilt": False
+            }
+    
+        # Rebuild the index using remaining PDFs
+        summary = self.ingest_directory(upload_directory)
+    
+        return {
+            "deleted": filename,
+            "remaining_documents": summary["pdf_count"],
+            "index_rebuilt": True
+        }
